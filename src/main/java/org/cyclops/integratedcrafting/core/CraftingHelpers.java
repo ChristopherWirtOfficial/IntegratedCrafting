@@ -166,7 +166,8 @@ public class CraftingHelpers {
         Function<IngredientComponent<?, ?>, IIngredientComponentStorage> storageGetter = getNetworkStorageGetter(network, channel, true);
 
         CraftingJob craftingJob = calculateCraftingJobs(recipeIndex, channel, storageGetter, ingredientComponent, instance, matchCondition,
-                craftMissing, Maps.newIdentityHashMap(), Maps.newIdentityHashMap(), identifierGenerator, craftingJobsGraph, Sets.newHashSet(),
+                craftMissing, Maps.newIdentityHashMap(), Maps.newIdentityHashMap(), identifierGenerator, craftingJobsGraph,
+                newParentDependencies(ingredientComponent, instance, matchCondition),
                 collectMissingRecipes);
         craftingJobsGraph.addCraftingJobId(craftingJob);
         return craftingJob;
@@ -1921,6 +1922,26 @@ public class CraftingHelpers {
     /**
      * Generates semi-unique IDs.
      */
+    /**
+     * The set of pending parent dependencies to start calculating a job for the given instance with.
+     * It holds the requested instance itself, because that is being crafted as well:
+     * a recipe for it that needs it to be crafted again further down is an infinite recursion,
+     * just like it is for the instances further down.
+     * @param ingredientComponent The ingredient component.
+     * @param instance The instance to craft.
+     * @param matchCondition The match condition of the instance.
+     * @param <T> The instance type.
+     * @param <M> The matching condition parameter.
+     * @return A new mutable set.
+     */
+    protected static <T, M> Set<IPrototypedIngredient> newParentDependencies(IngredientComponent<T, M> ingredientComponent,
+                                                                           T instance, M matchCondition) {
+        Set<IPrototypedIngredient> parentDependencies = Sets.newHashSet();
+        parentDependencies.add(new PrototypedIngredient<>(ingredientComponent,
+                ingredientComponent.getMatcher().withQuantity(instance, 1), matchCondition));
+        return parentDependencies;
+    }
+
     /**
      * A copy of what the planner has reserved at one moment, which can be put back.
      * Used so that a recipe that is tried and then found not to work leaves no reservations behind.
