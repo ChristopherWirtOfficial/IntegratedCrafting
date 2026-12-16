@@ -298,6 +298,7 @@ public class CraftingHelpers {
         Map<IngredientComponent<?, ?>, List<?>> firstIngredientsStorage = Collections.emptyMap();
         List<CraftingJob> firstPartialCraftingJobs = Lists.newArrayList();
         RecursiveCraftingRecipeException firstRecursiveException = null;
+        int mostInstancesInStorage = -1;
         while (recipes.hasNext()) {
             IRecipeDefinition recipe = recipes.next();
 
@@ -317,10 +318,15 @@ public class CraftingHelpers {
                         collectMissingRecipes && firstMissingDependencies.isEmpty());
                 if (result.getCraftingJob() == null) {
                     memorySnapshot.restore();
-                    firstMissingDependencies = result.getMissingDependencies();
-                    firstIngredientsStorage = result.getIngredientsStorage();
-                    if (result.getPartialCraftingJobs() != null) {
-                        firstPartialCraftingJobs = result.getPartialCraftingJobs();
+                    // Several recipes can be missing ingredients. Keep the one that came closest,
+                    // which is the one that found most of its ingredients in storage, and the earlier one on a tie.
+                    int instancesInStorage = countNonEmptyInstances(result.getIngredientsStorage());
+                    if (instancesInStorage > mostInstancesInStorage) {
+                        mostInstancesInStorage = instancesInStorage;
+                        firstMissingDependencies = result.getMissingDependencies();
+                        firstIngredientsStorage = result.getIngredientsStorage();
+                        firstPartialCraftingJobs = result.getPartialCraftingJobs() != null
+                                ? result.getPartialCraftingJobs() : Lists.newArrayList();
                     }
                 } else {
                     return result.getCraftingJob();
@@ -334,7 +340,10 @@ public class CraftingHelpers {
             }
         }
 
-        if (firstRecursiveException != null) {
+        // A recipe that leads back to something that is already being crafted is a recipe that can not be used.
+        // Only report that when no recipe failed because ingredients are missing,
+        // as otherwise the missing ingredients are what stands in the way.
+        if (firstRecursiveException != null && mostInstancesInStorage < 0) {
             throw firstRecursiveException;
         }
 
@@ -342,6 +351,24 @@ public class CraftingHelpers {
         throw new UnknownCraftingRecipeException(new PrototypedIngredient<>(ingredientComponent, instance, matchCondition),
                 matcher.getQuantity(instance), firstMissingDependencies, compressMixedIngredients(new MixedIngredients(firstIngredientsStorage)),
                 firstPartialCraftingJobs);
+    }
+
+    /**
+     * @param ingredients Ingredient instances per component, in which empty instances are placeholders.
+     * @return The number of instances that are not empty.
+     */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    protected static int countNonEmptyInstances(Map<IngredientComponent<?, ?>, List<?>> ingredients) {
+        int count = 0;
+        for (Map.Entry<IngredientComponent<?, ?>, List<?>> entry : ingredients.entrySet()) {
+            IIngredientMatcher matcher = entry.getKey().getMatcher();
+            for (Object instance : entry.getValue()) {
+                if (!matcher.isEmpty(instance)) {
+                    count++;
+                }
+            }
+        }
+        return count;
     }
 
     /**
