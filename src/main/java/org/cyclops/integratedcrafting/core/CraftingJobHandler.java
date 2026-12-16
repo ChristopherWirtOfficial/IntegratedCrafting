@@ -666,6 +666,10 @@ public class CraftingJobHandler {
                 Pair<Map<IngredientComponent<?, ?>, List<?>>, Map<IngredientComponent<?, ?>, MissingIngredients<?, ?>>> inputs = CraftingHelpers.getRecipeInputs(
                         CraftingHelpers.getCraftingJobBufferStorageGetter(pendingCraftingJob),
                         recipe, true, Maps.newIdentityHashMap(), Maps.newIdentityHashMap(), true, 1);
+                // Remember what this job is waiting for, so that it can be shown instead of an interface that seems idle
+                if (!inputs.getRight().isEmpty() || !pendingCraftingJob.getLastMissingIngredients().isEmpty()) {
+                    pendingCraftingJob.setLastMissingIngredients(inputs.getRight());
+                }
                 if (inputs.getRight().isEmpty()) { // If we have no missing ingredients
                     if (insertCrafting(targetPos, new MixedIngredients(inputs.getLeft()), recipe, pendingCraftingJob, network, channel, true)) {
                         startingCraftingJob = pendingCraftingJob;
