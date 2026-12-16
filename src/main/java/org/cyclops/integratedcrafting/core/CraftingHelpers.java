@@ -165,10 +165,12 @@ public class CraftingHelpers {
         IRecipeIndex recipeIndex = craftingNetwork.getRecipeIndex(channel);
         Function<IngredientComponent<?, ?>, IIngredientComponentStorage> storageGetter = getNetworkStorageGetter(network, channel, true);
 
+        Set<Integer> jobIdsBefore = getCraftingJobIds(craftingJobsGraph);
         CraftingJob craftingJob = calculateCraftingJobs(recipeIndex, channel, storageGetter, ingredientComponent, instance, matchCondition,
                 craftMissing, Maps.newIdentityHashMap(), Maps.newIdentityHashMap(), identifierGenerator, craftingJobsGraph,
                 newParentDependencies(ingredientComponent, instance, matchCondition),
                 collectMissingRecipes);
+        removeAbandonedCraftingJobs(craftingJobsGraph, craftingJob, jobIdsBefore);
         craftingJobsGraph.addCraftingJobId(craftingJob);
         return craftingJob;
     }
@@ -199,6 +201,7 @@ public class CraftingHelpers {
         IRecipeIndex recipeIndex = craftingNetwork.getRecipeIndex(channel);
         Function<IngredientComponent<?, ?>, IIngredientComponentStorage> storageGetter = getNetworkStorageGetter(network, channel, true);
 
+        Set<Integer> jobIdsBefore = getCraftingJobIds(craftingJobsGraph);
         PartialCraftingJobCalculation result = calculateCraftingJobs(recipeIndex, channel, storageGetter, recipe, amount,
                 craftMissing, Maps.newIdentityHashMap(), Maps.newIdentityHashMap(), identifierGenerator, craftingJobsGraph, Sets.newHashSet(),
                 collectMissingRecipes);
@@ -206,6 +209,7 @@ public class CraftingHelpers {
             throw new FailedCraftingRecipeException(recipe, amount, result.getMissingDependencies(),
                     compressMixedIngredients(new MixedIngredients(result.getIngredientsStorage())), result.getPartialCraftingJobs());
         } else {
+            removeAbandonedCraftingJobs(craftingJobsGraph, result.getCraftingJob(), jobIdsBefore);
             craftingJobsGraph.addCraftingJobId(result.getCraftingJob());
             return result.getCraftingJob();
         }
@@ -1940,6 +1944,53 @@ public class CraftingHelpers {
         parentDependencies.add(new PrototypedIngredient<>(ingredientComponent,
                 ingredientComponent.getMatcher().withQuantity(instance, 1), matchCondition));
         return parentDependencies;
+    }
+
+    protected static Set<Integer> getCraftingJobIds(CraftingJobDependencyGraph craftingJobsGraph) {
+        Set<Integer> ids = Sets.newHashSet();
+        for (CraftingJob craftingJob : craftingJobsGraph.getCraftingJobs()) {
+            ids.add(craftingJob.getId());
+        }
+        return ids;
+    }
+
+    /**
+     * Remove the crafting jobs from the given graph that were added while calculating,
+     * but that the given root job does not depend on (directly or indirectly).
+     * Such jobs belong to a recipe that was tried and then abandoned in favour of another one.
+     * Everything in a graph gets scheduled, so if they stayed, they would be crafted for nothing.
+     * @param craftingJobsGraph The graph that jobs were calculated into.
+     * @param rootCraftingJob The job that was calculated.
+     * @param jobIdsBefore The ids of the jobs that were in the graph before calculating, which are left alone.
+     */
+    protected static void removeAbandonedCraftingJobs(CraftingJobDependencyGraph craftingJobsGraph,
+                                                      CraftingJob rootCraftingJob, Set<Integer> jobIdsBefore) {
+        // Collect everything the root job depends on
+        Set<Integer> needed = Sets.newHashSet();
+        List<CraftingJob> toVisit = Lists.newArrayList(rootCraftingJob);
+        while (!toVisit.isEmpty()) {
+            CraftingJob craftingJob = toVisit.remove(toVisit.size() - 1);
+            if (needed.add(craftingJob.getId()) && craftingJobsGraph.hasDependencies(craftingJob)) {
+                toVisit.addAll(craftingJobsGraph.getDependencies(craftingJob));
+            }
+        }
+
+        // Remove the others, together with their links
+        for (CraftingJob craftingJob : Lists.newArrayList(craftingJobsGraph.getCraftingJobs())) {
+            int id = craftingJob.getId();
+            if (needed.contains(id) || jobIdsBefore.contains(id)) {
+                continue;
+            }
+            if (craftingJobsGraph.hasDependencies(craftingJob)) {
+                for (CraftingJob dependency : Lists.newArrayList(craftingJobsGraph.getDependencies(craftingJob))) {
+                    craftingJobsGraph.removeDependency(id, dependency.getId());
+                }
+            }
+            for (CraftingJob dependent : Lists.newArrayList(craftingJobsGraph.getDependents(craftingJob))) {
+                craftingJobsGraph.removeDependency(dependent.getId(), id);
+            }
+            craftingJobsGraph.removeCraftingJobId(craftingJob);
+        }
     }
 
     /**
