@@ -1,7 +1,8 @@
 This is NOT the official Integrated Crafting jar. It is integratedcrafting-1.21.1-neoforge-1.8.2 with a
-local patch to the crafting planner, built 2026-12-16 (third build) for one ATM10 To the Sky instance.
+local patch to the crafting planner, built 2026-12-16 (fourth build) for one ATM10 To the Sky instance.
 
 Changed: org/cyclops/integratedcrafting/core/CraftingHelpers.class
+         org/cyclops/integratedcrafting/core/CraftingJobHandler*.class
 Added:   org/cyclops/integratedcrafting/core/CraftingHelpers$ExtractionMemorySnapshot.class
          org/cyclops/integratedcrafting/core/ReturnedInputs.class
 
@@ -19,6 +20,11 @@ What the patch does to the planner:
    found most of its ingredients in storage is the one shown.
 7. An input of the kind in 3 that wears down is matched on its item only, so that a used one is
    still recognised and one item keeps being used until it breaks.
+8. A job no longer stays pending forever when the inputs it holds are copies of one item that differ
+   (a named item next to a plain one, a written variable card next to a blank one).
+9. A pending job that can not start records what it is missing, so that it is shown as waiting for
+   ingredients instead of for its interface.
+10. A variable card that something was written to is never used as a crafting ingredient.
 
 Source: branch pack/atm10-to-the-sky of a fork of https://github.com/CyclopsMC/IntegratedCrafting,
 which is tag 1.21.1-1.8.2 plus one commit per change above. Each change also has a branch of its own

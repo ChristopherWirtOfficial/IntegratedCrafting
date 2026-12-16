@@ -17,7 +17,8 @@ cd "$work"
 sed -E 's|^-cp "|-cp "rig;tests;'"$deps"';|' cp.args > official.args
 sed -E 's|^-cp "|-cp "patched;rig;tests;'"$deps"';|' cp.args > patched.args
 javac -proc:none --release 21 -encoding UTF-8 -Xlint:none -nowarn -g @official.args -d patched \
-  "$(cygpath -w "$repo/$core/CraftingHelpers.java")" "$(cygpath -w "$repo/$core/ReturnedInputs.java")"
+  "$(cygpath -w "$repo/$core/CraftingHelpers.java")" "$(cygpath -w "$repo/$core/ReturnedInputs.java")" \
+  "$(cygpath -w "$repo/$core/CraftingJobHandler.java")"
 find "$repo/src/test/java" -name "*.java" -exec cygpath -w {} \; | sed 's/\\/\\\\/g' > tests.txt
 javac -proc:none --release 21 -encoding UTF-8 -Xlint:none -nowarn @patched.args -d tests @tests.txt
 javac -proc:none --release 21 -encoding UTF-8 -Xlint:none -nowarn @official.args -d rig \
@@ -26,10 +27,11 @@ javac -proc:none --release 21 -encoding UTF-8 -Xlint:none -nowarn @official.args
 mkdir -p "$work/rig-items"
 sed -E 's|^-cp "|-cp "patched;rig-items;tests;'"$deps"';|' cp.args > items.args
 javac -proc:none --release 21 -encoding UTF-8 -Xlint:none -nowarn @items.args -d rig-items \
-  "$(cygpath -w "$here/rig/org/cyclops/integratedcrafting/core/WornCrystalRig.java")"
+  "$(cygpath -w "$here/rig/org/cyclops/integratedcrafting/core/WornCrystalRig.java")" \
+  "$(cygpath -w "$here/rig/org/cyclops/integratedcrafting/core/MixedVariantsRig.java")"
 t=org.cyclops.integratedcrafting.core
 suite="$t.TestCraftingHelpers $t.TestCaseJobCalculationBronzeDrillHead $t.TestCaseJobCalculationFluxedArmorPlating $t.TestCaseJobCalculationIronShovelRecursionAlternatives $t.TestCaseJobCalculationRedstoneComparator $t.TestCraftingHelpersInsertIngredients $t.TestCraftingJobHandler"
-new="$t.TestCaseJobCalculationAbandonedRecipeReservations $t.TestCaseJobCalculationRecursionInputAlternatives $t.TestReturnedInputs $t.TestCaseJobCalculationSelfDependency $t.TestCaseJobCalculationAbandonedJobs $t.TestCaseJobCalculationMissingOverRecursion $t.TestReturnedInputsWear"
+new="$t.TestCaseJobCalculationAbandonedRecipeReservations $t.TestCaseJobCalculationRecursionInputAlternatives $t.TestReturnedInputs $t.TestCaseJobCalculationSelfDependency $t.TestCaseJobCalculationAbandonedJobs $t.TestCaseJobCalculationMissingOverRecursion $t.TestReturnedInputsWear $t.TestCraftingHelpersMixedInstances"
 {
   echo "===== the mod's own tests, official planner"; java @official.args org.junit.runner.JUnitCore $suite | grep -E "^OK|^FAIL|Tests run" || true
   echo "===== the mod's own tests, patched planner";  java @patched.args  org.junit.runner.JUnitCore $suite | grep -E "^OK|^FAIL|Tests run" || true
@@ -37,6 +39,7 @@ new="$t.TestCaseJobCalculationAbandonedRecipeReservations $t.TestCaseJobCalculat
   echo "===== essence chain, official planner"; java @official.args $t.EssenceChainRig
   echo "===== essence chain, patched planner";  java @patched.args  $t.EssenceChainRig
   echo "===== real item stacks and a crystal that wears down, patched planner"; java @items.args $t.WornCrystalRig 2>&1 | grep -v WARN
+  echo "===== copies of one item that differ, and written variable cards, patched planner"; java @items.args $t.MixedVariantsRig 2>&1 | grep -v WARN
 } > "$here/rig/last-run.txt" 2>&1
 out="$work/integratedcrafting-1.21.1-neoforge-1.8.2.jar"
 cp "$official" "$out"

@@ -3,7 +3,7 @@ OK (173 tests)
 ===== the mod's own tests, patched planner
 OK (173 tests)
 ===== the tests added with the fixes, patched planner
-OK (19 tests)
+OK (25 tests)
 ===== essence chain, official planner
 planner under test: file:/.../IntegratedCrafting/local-build/original/integratedcrafting-1.21.1-neoforge-1.8.2.jar
 
@@ -223,3 +223,24 @@ worn crystal but too few seeds (must fail); in storage: 15 wheat_seeds, 1 crysta
 taking the inputs for one craft out of storage that holds 16 seeds and one worn crystal:
     taken: 1 wheat_seeds, 1 wheat_seeds, 1 wheat_seeds, 1 wheat_seeds, 1 crystal (wear 3)   missing: nothing
     left in storage: 12 wheat_seeds
+===== copies of one item that differ, and written variable cards, patched planner
+recipe: paper + stick + paper, each matched on the item alone
+
+a job's buffer with two plain sheets:                      only looking   all inputs found
+a job's buffer with a named sheet and a plain sheet:       only looking   all inputs found
+a job's buffer with a named sheet and a plain sheet:       taking         all inputs found
+a storage with a named sheet and a plain sheet:            only looking   all inputs found
+a storage with a named sheet and two plain sheets:         only looking   all inputs found
+a job's buffer with only a named sheet (must miss one):    only looking   REPORTED MISSING
+DIFFERENT COPIES: OK
+
+recipe: variable card + stick + variable card, each matched on the item alone
+
+two blank cards:                                           only looking   all inputs found
+a written card and a blank card (must miss one):           only looking   REPORTED MISSING
+a written card and a blank card (must miss one):           taking         REPORTED MISSING
+two written cards (must miss two):                         only looking   REPORTED MISSING
+a written card and two blank cards:                        taking         all inputs found
+    the written card is still in storage after taking: true
+WRITTEN CARDS: OK
+RIG OK
