@@ -1,5 +1,5 @@
 This is NOT the official Integrated Crafting jar. It is integratedcrafting-1.21.1-neoforge-1.8.2 with a
-local patch to the crafting planner, built 2026-12-16 for one ATM10 To the Sky instance.
+local patch to the crafting planner, built 2026-12-16 (second build) for one ATM10 To the Sky instance.
 
 Changed: org/cyclops/integratedcrafting/core/CraftingHelpers.class
 Added:   org/cyclops/integratedcrafting/core/CraftingHelpers$ExtractionMemorySnapshot.class
@@ -14,6 +14,9 @@ What the patch does to the planner:
    also in recipes that are read automatically from a machine.
 4. The requested item itself counts as "being crafted", so a route cannot craft it in order to craft it.
 5. Jobs that were planned for an abandoned route are removed before the plan is scheduled.
+6. When ingredients are missing, that is what is reported, instead of a recursive recipe that was run
+   into while looking for more of them. Of several recipes that are missing ingredients, the one that
+   found most of its ingredients in storage is the one shown.
 
 Source: branch pack/atm10-to-the-sky of a fork of https://github.com/CyclopsMC/IntegratedCrafting,
 which is tag 1.21.1-1.8.2 plus one commit per change above. Each change also has a branch of its own

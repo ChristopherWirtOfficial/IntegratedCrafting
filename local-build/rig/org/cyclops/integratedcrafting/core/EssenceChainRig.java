@@ -105,6 +105,8 @@ public class EssenceChainRig {
             if (tier < 5) {
                 loops.add(recipe(TIER[tier] + " essence from 1 " + TIER[tier + 1], Lists.newArrayList(slot(essence(tier + 1))), null, essence(tier).withAmount(4)));
             }
+            // Like the pack's bee and casting recipes: another way to get the essence, from something that is not in stock
+            loops.add(recipe(TIER[tier] + " essence from honeycomb", Lists.newArrayList(slot(named(30 + tier, TIER[tier] + " honeycomb"))), null, essence(tier)));
         }
         RecipeIndexDefault index = new RecipeIndexDefault();
         for (IRecipeDefinition definition : loopsFirst ? loops : up) {
@@ -169,10 +171,21 @@ public class EssenceChainRig {
             if (t instanceof java.lang.reflect.InvocationTargetException) {
                 t = t.getCause();
             }
-            String message = String.valueOf(t.getMessage());
-            System.out.println("    NO PLAN: " + t.getClass().getSimpleName() + (message.length() > 160 ? "" : ": " + message));
+            System.out.println("    NO PLAN: " + (t instanceof org.cyclops.integratedcrafting.api.crafting.RecursiveCraftingRecipeException
+                    ? "\"recursive recipe\", pointing at " + show((ComplexStack) ((org.cyclops.integratedcrafting.api.crafting.RecursiveCraftingRecipeException) t).getPrototypedIngredient().getPrototype())
+                    : t.getClass().getSimpleName()));
+            if (t instanceof org.cyclops.integratedcrafting.api.crafting.UnknownCraftingRecipeException) {
+                missing((org.cyclops.integratedcrafting.api.crafting.UnknownCraftingRecipeException) t, "      ");
+            }
         }
         System.out.println();
+    }
+
+    static void missing(org.cyclops.integratedcrafting.api.crafting.UnknownCraftingRecipeException e, String indent) {
+        System.out.println(indent + "missing " + e.getQuantityMissing() + " x " + NAMES.get(((ComplexStack) e.getIngredient().getPrototype()).withAmount(1)));
+        for (org.cyclops.integratedcrafting.api.crafting.UnknownCraftingRecipeException child : e.getMissingChildRecipes()) {
+            missing(child, indent + "  ");
+        }
     }
 
     static int cleanedUp;

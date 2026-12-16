@@ -23,7 +23,7 @@ javac -proc:none --release 21 -encoding UTF-8 -Xlint:none -nowarn @official.args
   "$(cygpath -w "$here/rig/org/cyclops/integratedcrafting/core/EssenceChainRig.java")"
 t=org.cyclops.integratedcrafting.core
 suite="$t.TestCraftingHelpers $t.TestCaseJobCalculationBronzeDrillHead $t.TestCaseJobCalculationFluxedArmorPlating $t.TestCaseJobCalculationIronShovelRecursionAlternatives $t.TestCaseJobCalculationRedstoneComparator $t.TestCraftingHelpersInsertIngredients $t.TestCraftingJobHandler"
-new="$t.TestCaseJobCalculationAbandonedRecipeReservations $t.TestCaseJobCalculationRecursionInputAlternatives $t.TestReturnedInputs $t.TestCaseJobCalculationSelfDependency $t.TestCaseJobCalculationAbandonedJobs"
+new="$t.TestCaseJobCalculationAbandonedRecipeReservations $t.TestCaseJobCalculationRecursionInputAlternatives $t.TestReturnedInputs $t.TestCaseJobCalculationSelfDependency $t.TestCaseJobCalculationAbandonedJobs $t.TestCaseJobCalculationMissingOverRecursion"
 {
   echo "===== the mod's own tests, official planner"; java @official.args org.junit.runner.JUnitCore $suite | grep -E "^OK|^FAIL|Tests run" || true
   echo "===== the mod's own tests, patched planner";  java @patched.args  org.junit.runner.JUnitCore $suite | grep -E "^OK|^FAIL|Tests run" || true
