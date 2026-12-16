@@ -1041,10 +1041,27 @@ public class CraftingHelpers {
      * @param <M> The matching condition parameter.
      * @return If at least one of the recipe's inputs of the given component type is reusable.
      */
+    /**
+     * If the given recipe input is not used up by the recipe.
+     * This is the case when the recipe says so itself, and also when every item that can go in that input
+     * leaves itself behind when crafted with (such as a crafting catalyst or a tool),
+     * which recipes that are read automatically from a machine do not say.
+     * @param recipe A recipe.
+     * @param ingredientComponent An ingredient component.
+     * @param inputIndex The index of an input of that component in the recipe.
+     * @param <T> The instance type.
+     * @param <M> The matching condition parameter.
+     * @return If the input is reusable.
+     */
+    public static <T, M> boolean isInputReusable(IRecipeDefinition recipe, IngredientComponent<T, M> ingredientComponent, int inputIndex) {
+        return recipe.isInputReusable(ingredientComponent, inputIndex)
+                || ReturnedInputs.comesBack(recipe.getInputs(ingredientComponent), inputIndex);
+    }
+
     protected static <T, M> boolean hasReusableInput(IRecipeDefinition recipe, IngredientComponent<T, M> ingredientComponent) {
         int inputCount = recipe.getInputs(ingredientComponent).size();
         for (int i = 0; i < inputCount; i++) {
-            if (recipe.isInputReusable(ingredientComponent, i)) {
+            if (isInputReusable(recipe, ingredientComponent, i)) {
                 return true;
             }
         }
@@ -1095,7 +1112,7 @@ public class CraftingHelpers {
             // If reusable ingredients should be skipped, treat them as empty (not needed yet).
             // This is used when a job has dependencies, so that reusable ingredients remain available
             // for other jobs to use, and will be extracted lazily in the update loop.
-            if (skipReusableIngredients && recipe.isInputReusable(ingredientComponent, inputIndex)) {
+            if (skipReusableIngredients && isInputReusable(recipe, ingredientComponent, inputIndex)) {
                 inputInstances.add(matcher.getEmptyInstance());
                 continue;
             }
@@ -1114,7 +1131,7 @@ public class CraftingHelpers {
                 simulatedExtractionMemoryAlternative.addAll(simulatedExtractionMemory);
             }
             for (IPrototypedIngredient<T, M> inputPrototype : inputPrototypes.getAlternatives()) {
-                boolean inputReusable = recipe.isInputReusable(ingredientComponent, inputIndex);
+                boolean inputReusable = isInputReusable(recipe, ingredientComponent, inputIndex);
                 IngredientCollectionPrototypeMap<T, M> simulatedExtractionMemoryBuffer = simulate ? new IngredientCollectionPrototypeMap<>(ingredientComponent, true) : null;
                 IIngredientCollectionMutable<T, M> extractionMemoryReusableBuffer = inputReusable ? new IngredientHashSet<>(ingredientComponent) : null;
                 boolean shouldBreak = false;
@@ -1263,7 +1280,7 @@ public class CraftingHelpers {
                 } else {
                     // Multiply missing collection if recipe quantity is higher than one
                     if (missingAlternatives.size() > 0) {
-                        missingElements.add(new MissingIngredients.Element<>(missingAlternatives, recipe.isInputReusable(ingredientComponent, inputIndex)));
+                        missingElements.add(new MissingIngredients.Element<>(missingAlternatives, isInputReusable(recipe, ingredientComponent, inputIndex)));
                     }
                 }
             }
