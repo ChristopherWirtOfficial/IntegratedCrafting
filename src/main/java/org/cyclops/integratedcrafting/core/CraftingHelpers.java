@@ -1180,6 +1180,10 @@ public class CraftingHelpers {
             }
             for (IPrototypedIngredient<T, M> inputPrototype : inputPrototypes.getAlternatives()) {
                 boolean inputReusable = isInputReusable(recipe, ingredientComponent, inputIndex);
+                if (inputReusable) {
+                    // An input that is handed back by the craft comes back worn. It still fits.
+                    inputPrototype = ReturnedInputs.ignoringWear(inputPrototype);
+                }
                 IngredientCollectionPrototypeMap<T, M> simulatedExtractionMemoryBuffer = simulate ? new IngredientCollectionPrototypeMap<>(ingredientComponent, true) : null;
                 IIngredientCollectionMutable<T, M> extractionMemoryReusableBuffer = inputReusable ? new IngredientHashSet<>(ingredientComponent) : null;
                 boolean shouldBreak = false;
