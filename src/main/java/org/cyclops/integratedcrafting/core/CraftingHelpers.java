@@ -5,14 +5,17 @@ import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
 import net.minecraft.core.Direction;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.apache.commons.lang3.tuple.Pair;
 import org.apache.logging.log4j.Level;
+import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
 import org.cyclops.commoncapabilities.api.capability.recipehandler.IPrototypedIngredientAlternatives;
 import org.cyclops.commoncapabilities.api.capability.recipehandler.IRecipeDefinition;
 import org.cyclops.commoncapabilities.api.ingredient.*;
+import org.cyclops.commoncapabilities.api.ingredient.PrototypedIngredient;
 import org.cyclops.commoncapabilities.api.ingredient.capability.ICapabilityGetter;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorage;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IngredientComponentStorageEmpty;
@@ -33,6 +36,7 @@ import org.cyclops.integrateddynamics.api.part.PartPos;
 import org.cyclops.integrateddynamics.core.helper.NetworkHelpers;
 import org.cyclops.integrateddynamics.core.network.IngredientChannelAdapter;
 import org.cyclops.integrateddynamics.core.network.IngredientChannelIndexed;
+import org.cyclops.integrateddynamics.item.ItemVariable;
 
 import javax.annotation.Nullable;
 import java.util.*;
@@ -1041,6 +1045,29 @@ public class CraftingHelpers {
      * @param <M> The matching condition parameter.
      * @return If at least one of the recipe's inputs of the given component type is reusable.
      */
+    /**
+     * A variable card that something was written to is not an ingredient: recipes ask for a variable card as such,
+     * and a recipe that is read from a crafting table matches its inputs on the item alone,
+     * so that a card holding a value, an operator or a reference would be crafted away like a blank one.
+     * @param prototype A recipe input.
+     * @param <T> The instance type.
+     * @param <M> The matching condition parameter.
+     * @return The given input, which for a blank variable card only matches blank variable cards.
+     */
+    @SuppressWarnings("unchecked")
+    public static <T, M> IPrototypedIngredient<T, M> keepWrittenVariables(IPrototypedIngredient<T, M> prototype) {
+        if (prototype.getPrototype() instanceof ItemStack && prototype.getCondition() instanceof Integer) {
+            ItemStack stack = (ItemStack) prototype.getPrototype();
+            int condition = (Integer) prototype.getCondition();
+            if ((condition & ItemMatch.DATA) == 0 && (condition & ItemMatch.ITEM) != 0
+                    && stack.getItem() instanceof ItemVariable && stack.getComponentsPatch().isEmpty()) {
+                return new PrototypedIngredient<>(prototype.getComponent(), prototype.getPrototype(),
+                        (M) (Integer) (condition | ItemMatch.DATA));
+            }
+        }
+        return prototype;
+    }
+
     protected static <T, M> boolean hasReusableInput(IRecipeDefinition recipe, IngredientComponent<T, M> ingredientComponent) {
         int inputCount = recipe.getInputs(ingredientComponent).size();
         for (int i = 0; i < inputCount; i++) {
@@ -1114,6 +1141,7 @@ public class CraftingHelpers {
                 simulatedExtractionMemoryAlternative.addAll(simulatedExtractionMemory);
             }
             for (IPrototypedIngredient<T, M> inputPrototype : inputPrototypes.getAlternatives()) {
+                inputPrototype = keepWrittenVariables(inputPrototype);
                 boolean inputReusable = recipe.isInputReusable(ingredientComponent, inputIndex);
                 IngredientCollectionPrototypeMap<T, M> simulatedExtractionMemoryBuffer = simulate ? new IngredientCollectionPrototypeMap<>(ingredientComponent, true) : null;
                 IIngredientCollectionMutable<T, M> extractionMemoryReusableBuffer = inputReusable ? new IngredientHashSet<>(ingredientComponent) : null;
