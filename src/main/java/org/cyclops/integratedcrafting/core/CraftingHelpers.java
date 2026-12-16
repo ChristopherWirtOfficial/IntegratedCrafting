@@ -302,12 +302,16 @@ public class CraftingHelpers {
             int amount = (int) Math.ceil(((float) instanceQuantity) / (float) recipeOutputQuantity);
 
             // Calculate jobs for the given recipe
+            // Remember what has been reserved so far, so that a recipe that turns out not to work
+            // does not leave its reservations behind for the recipes that are tried after it.
+            ExtractionMemorySnapshot memorySnapshot = new ExtractionMemorySnapshot(simulatedExtractionMemory, extractionMemoryReusable);
             try {
                 PartialCraftingJobCalculation result = calculateCraftingJobs(recipeIndex, channel,
                         storageGetter, recipe, amount, craftMissing,
                         simulatedExtractionMemory, extractionMemoryReusable, identifierGenerator, craftingJobsGraph, parentDependencies,
                         collectMissingRecipes && firstMissingDependencies.isEmpty());
                 if (result.getCraftingJob() == null) {
+                    memorySnapshot.restore();
                     firstMissingDependencies = result.getMissingDependencies();
                     firstIngredientsStorage = result.getIngredientsStorage();
                     if (result.getPartialCraftingJobs() != null) {
@@ -317,6 +321,7 @@ public class CraftingHelpers {
                     return result.getCraftingJob();
                 }
             } catch (RecursiveCraftingRecipeException e) {
+                memorySnapshot.restore();
                 if (firstRecursiveException == null) {
                     firstRecursiveException = e;
                 }
@@ -1888,6 +1893,45 @@ public class CraftingHelpers {
     /**
      * Generates semi-unique IDs.
      */
+    /**
+     * A copy of what the planner has reserved at one moment, which can be put back.
+     * Used so that a recipe that is tried and then found not to work leaves no reservations behind.
+     */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    protected static class ExtractionMemorySnapshot {
+
+        private final Map<IngredientComponent<?, ?>, IngredientCollectionPrototypeMap<?, ?>> simulatedExtractionMemory;
+        private final Map<IngredientComponent<?, ?>, IIngredientCollectionMutable<?, ?>> extractionMemoryReusable;
+        private final Map<IngredientComponent<?, ?>, IngredientCollectionPrototypeMap<?, ?>> savedSimulatedExtractionMemory = Maps.newIdentityHashMap();
+        private final Map<IngredientComponent<?, ?>, IIngredientCollectionMutable<?, ?>> savedExtractionMemoryReusable = Maps.newIdentityHashMap();
+
+        public ExtractionMemorySnapshot(Map<IngredientComponent<?, ?>, IngredientCollectionPrototypeMap<?, ?>> simulatedExtractionMemory,
+                                        Map<IngredientComponent<?, ?>, IIngredientCollectionMutable<?, ?>> extractionMemoryReusable) {
+            this.simulatedExtractionMemory = simulatedExtractionMemory;
+            this.extractionMemoryReusable = extractionMemoryReusable;
+            for (Map.Entry<IngredientComponent<?, ?>, IngredientCollectionPrototypeMap<?, ?>> entry : simulatedExtractionMemory.entrySet()) {
+                IngredientCollectionPrototypeMap copy = new IngredientCollectionPrototypeMap<>(entry.getKey(), true);
+                copy.addAll(entry.getValue());
+                savedSimulatedExtractionMemory.put(entry.getKey(), copy);
+            }
+            for (Map.Entry<IngredientComponent<?, ?>, IIngredientCollectionMutable<?, ?>> entry : extractionMemoryReusable.entrySet()) {
+                IIngredientCollectionMutable copy = new IngredientHashSet<>(entry.getKey());
+                copy.addAll(entry.getValue());
+                savedExtractionMemoryReusable.put(entry.getKey(), copy);
+            }
+        }
+
+        /**
+         * Put the saved reservations back. Can be done once.
+         */
+        public void restore() {
+            simulatedExtractionMemory.clear();
+            simulatedExtractionMemory.putAll(savedSimulatedExtractionMemory);
+            extractionMemoryReusable.clear();
+            extractionMemoryReusable.putAll(savedExtractionMemoryReusable);
+        }
+    }
+
     public static interface IIdentifierGenerator {
         public int getNext();
     }
