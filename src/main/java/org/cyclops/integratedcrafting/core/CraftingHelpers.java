@@ -36,6 +36,7 @@ import org.cyclops.integrateddynamics.core.network.IngredientChannelIndexed;
 
 import javax.annotation.Nullable;
 import java.util.*;
+import java.util.Iterator;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -1041,6 +1042,55 @@ public class CraftingHelpers {
      * @param <M> The matching condition parameter.
      * @return If at least one of the recipe's inputs of the given component type is reusable.
      */
+    /**
+     * Determine how much a storage can provide for a recipe input, after earlier inputs of the same kind took theirs,
+     * when the storage holds several instances that match the input but differ from each other
+     * (such as items that are matched on their item alone, and carry different data).
+     *
+     * Extraction takes from one instance at a time: the earlier inputs took from the first matching instances,
+     * and this input takes from the first instance that has something left.
+     * Asking for everything in a single extraction, as is done when only simulating, misses that.
+     *
+     * @param storage A storage.
+     * @param matcher The matcher of the storage's ingredient component.
+     * @param prototype The prototype of the input.
+     * @param matchCondition The condition under which instances match the input, without the quantity.
+     * @param claimed The quantity that earlier inputs took.
+     * @param total The quantity that earlier inputs took, plus the quantity that this input needs.
+     * @param <T> The instance type.
+     * @param <M> The matching condition parameter.
+     * @return The quantity that can be provided, at most the given total.
+     *         This includes what the earlier inputs took, like a single extraction of the total would.
+     */
+    protected static <T, M> long getSimulatedQuantityAcrossInstances(IIngredientComponentStorage<T, M> storage,
+                                                                      IIngredientMatcher<T, M> matcher,
+                                                                      T prototype, M matchCondition,
+                                                                      long claimed, long total) {
+        long skip = claimed;
+        long found = 0;
+        Iterator<T> it = storage.iterator(prototype, matchCondition);
+        while (it.hasNext()) {
+            T instance = it.next();
+            long quantity = matcher.getQuantity(instance);
+            if (quantity <= 0) {
+                continue;
+            }
+            if (skip >= quantity) {
+                // The earlier inputs used up this instance
+                skip -= quantity;
+                found += quantity;
+                continue;
+            }
+            // This is the instance that this input takes from
+            long needed = total - claimed;
+            T extracted = storage.extract(matcher.withQuantity(instance, skip + needed),
+                    matcher.getExactMatchNoQuantityCondition(), true);
+            long available = Math.max(0, Math.min(matcher.getQuantity(extracted), quantity) - skip);
+            return found + skip + Math.min(needed, available);
+        }
+        return found;
+    }
+
     protected static <T, M> boolean hasReusableInput(IRecipeDefinition recipe, IngredientComponent<T, M> ingredientComponent) {
         int inputCount = recipe.getInputs(ingredientComponent).size();
         for (int i = 0; i < inputCount; i++) {
@@ -1152,9 +1202,16 @@ public class CraftingHelpers {
                             if (storage instanceof IngredientChannelAdapter)
                                 ((IngredientChannelAdapter) storage).disableLimits();
                             T extracted = storage.extract(newInstance, matchCondition, true);
+                            long quantityExtracted = matcher.getQuantity(extracted);
+                            if (quantityExtracted < newQuantity) {
+                                // A single extraction only takes from one instance.
+                                // Instances that all match this input can still differ from each other,
+                                // in which case the earlier inputs took from another instance than this input will.
+                                quantityExtracted = Math.max(quantityExtracted, getSimulatedQuantityAcrossInstances(storage, matcher,
+                                        inputPrototype.getPrototype(), matchCondition, Math.max(0, memoryQuantity), newQuantity));
+                            }
                             if (storage instanceof IngredientChannelAdapter)
                                 ((IngredientChannelAdapter) storage).enableLimits();
-                            long quantityExtracted = matcher.getQuantity(extracted);
                             if (quantityExtracted == newQuantity) {
                                 // All remaining could be extracted from storage, all is fine now
                                 inputInstance = inputPrototype.getPrototype();
