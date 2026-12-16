@@ -499,6 +499,7 @@ public class CraftingHelpers {
             T dependencyInstance = null;
             boolean skipDependency = false;
             UnknownCraftingRecipeException firstError = null;
+            RecursiveCraftingRecipeException firstRecursion = null;
             // Loop over all prototype alternatives, at least one has to match.
             for (MissingIngredients.PrototypedWithRequested<T, M> prototypedAlternative : missingElement.getAlternatives()) {
                 // Check if the missing element is reusable, and was triggered for craft earlier.
@@ -627,6 +628,12 @@ public class CraftingHelpers {
                                 e.getIngredient(), prototypedAlternative.getQuantityMissing(),
                                 e.getMissingChildRecipes(), compressMixedIngredients(e.getIngredientsStorage()), e.getPartialCraftingJobs());
                     }
+                } catch (RecursiveCraftingRecipeException e) {
+                    // This alternative leads back to something that is already being crafted.
+                    // Another alternative for the same input may still work, so check the next one.
+                    if (firstRecursion == null) {
+                        firstRecursion = e;
+                    }
                 }
             }
 
@@ -637,6 +644,10 @@ public class CraftingHelpers {
 
             // If no valid crafting recipe was found for the current sub-instance, re-throw its error
             if (dependency == null) {
+                if (firstRecursion != null) {
+                    // None of the alternatives worked and at least one was a loop: report the loop, as before.
+                    throw firstRecursion;
+                }
                 missingDependencies.add(firstError);
                 if (collectMissingRecipes) {
                     continue;
