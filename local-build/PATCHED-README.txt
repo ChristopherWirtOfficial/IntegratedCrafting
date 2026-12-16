@@ -1,5 +1,5 @@
 This is NOT the official Integrated Crafting jar. It is integratedcrafting-1.21.1-neoforge-1.8.2 with a
-local patch to the crafting planner, built 2026-12-16 (fourth build) for one ATM10 To the Sky instance.
+local patch to the crafting planner, built 2026-12-16 (fifth build) for one ATM10 To the Sky instance.
 
 Changed: org/cyclops/integratedcrafting/core/CraftingHelpers.class
          org/cyclops/integratedcrafting/core/CraftingJobHandler*.class
@@ -22,7 +22,7 @@ What the patch does to the planner:
    still recognised and one item keeps being used until it breaks.
 8. A job no longer stays pending forever when the inputs it holds are copies of one item that differ
    (a named item next to a plain one, a written variable card next to a blank one).
-9. A pending job that can not start records what it is missing, so that it is shown as waiting for
+9. A pending job that can not start because its buffer lacks inputs is shown as waiting for
    ingredients instead of for its interface.
 10. A variable card that something was written to is never used as a crafting ingredient.
 
