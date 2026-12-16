@@ -3,7 +3,7 @@ OK (173 tests)
 ===== the mod's own tests, patched planner
 OK (173 tests)
 ===== the tests added with the fixes, patched planner
-OK (18 tests)
+OK (19 tests)
 ===== essence chain, official planner
 planner under test: file:/.../IntegratedCrafting/local-build/original/integratedcrafting-1.21.1-neoforge-1.8.2.jar
 
@@ -205,3 +205,21 @@ D [crystal marked as coming back; tier-down and block recipes listed first] not 
             missing 8 x inferium essence
               missing 8 x inferium honeycomb
 
+===== real item stacks and a crystal that wears down, patched planner
+planner under test: handed-back inputs count as reusable; worn ones accepted
+crystal: wears down true, handed back by a craft true, comes back as 1 rig:crystal with 1 wear
+counts as coming back: crystal true, iron ingot false, iron pickaxe false, water bucket false
+
+one unused crystal, 4 crafts; in storage: 16 wheat_seeds, 1 crystal (wear 0)
+    PLAN FOUND: 4 crafts, takes from storage: 16 wheat_seeds, 1 crystal (wear 0)
+one WORN crystal, 4 crafts; in storage: 16 wheat_seeds, 1 crystal (wear 3)
+    PLAN FOUND: 4 crafts, takes from storage: 16 wheat_seeds, 1 crystal (wear 3)
+one worn crystal, 1 craft; in storage: 16 wheat_seeds, 1 crystal (wear 3)
+    PLAN FOUND: 1 crafts, takes from storage: 4 wheat_seeds, 1 crystal (wear 3)
+no crystal at all (must fail); in storage: 16 wheat_seeds
+    NO PLAN: UnknownCraftingRecipeException
+worn crystal but too few seeds (must fail); in storage: 15 wheat_seeds, 1 crystal (wear 3)
+    NO PLAN: UnknownCraftingRecipeException
+taking the inputs for one craft out of storage that holds 16 seeds and one worn crystal:
+    taken: 1 wheat_seeds, 1 wheat_seeds, 1 wheat_seeds, 1 wheat_seeds, 1 crystal (wear 3)   missing: nothing
+    left in storage: 12 wheat_seeds
