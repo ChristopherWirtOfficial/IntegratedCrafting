@@ -1,0 +1,4 @@
+work/
+original/
+*.jar
+working-tree-before-fork.*

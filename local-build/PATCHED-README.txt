@@ -1,0 +1,21 @@
+This is NOT the official Integrated Crafting jar. It is integratedcrafting-1.21.1-neoforge-1.8.2 with a
+local patch to the crafting planner, built 2026-12-16 for one ATM10 To the Sky instance.
+
+Changed: org/cyclops/integratedcrafting/core/CraftingHelpers.class
+Added:   org/cyclops/integratedcrafting/core/CraftingHelpers$ExtractionMemorySnapshot.class
+         org/cyclops/integratedcrafting/core/ReturnedInputs.class
+
+What the patch does to the planner:
+1. A recipe that is tried and then found not to work no longer leaves its stock reservations behind
+   for the recipes tried after it.
+2. When one alternative for an input leads back to something already being crafted, the other
+   alternatives for that input are still tried.
+3. An item input that leaves itself behind when crafted with (a catalyst, a tool) counts as reusable,
+   also in recipes that are read automatically from a machine.
+4. The requested item itself counts as "being crafted", so a route cannot craft it in order to craft it.
+5. Jobs that were planned for an abandoned route are removed before the plan is scheduled.
+
+Source: branch pack/atm10-to-the-sky of a fork of https://github.com/CyclopsMC/IntegratedCrafting,
+which is tag 1.21.1-1.8.2 plus one commit per change above. Each change also has a branch of its own
+that starts from upstream's master-1.21-lts.
+Do not report problems with this jar to the mod's authors without saying that it is patched.
