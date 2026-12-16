@@ -6,6 +6,8 @@ import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
@@ -59,6 +61,8 @@ public class CraftingJobHandler {
     private final Int2ObjectMap<CraftingJob> processingCraftingJobs;
     private final Int2ObjectMap<List<Map<IngredientComponent<?, ?>, List<IPrototypedIngredient<?, ?>>>>> processingCraftingJobsPendingIngredients;
     private final Int2ObjectMap<CraftingJob> pendingCraftingJobs;
+    // The pending jobs for which the last check of their buffer found inputs missing. This is not saved.
+    private final IntSet pendingCraftingJobsMissingInputs;
     private final Object2IntMap<IngredientComponent<?, ?>> ingredientObserverCounters;
     private final Map<IngredientComponent<?, ?>, PendingCraftingJobResultIndexObserver<?, ?>> ingredientObservers;
     private final List<IngredientComponent<?, ?>> observersPendingCreation;
@@ -80,6 +84,7 @@ public class CraftingJobHandler {
         this.allCraftingJobs = new Int2ObjectOpenHashMap<>();
         this.processingCraftingJobs = new Int2ObjectOpenHashMap<>();
         this.pendingCraftingJobs = new Int2ObjectOpenHashMap<>();
+        this.pendingCraftingJobsMissingInputs = new IntOpenHashSet();
         this.processingCraftingJobsPendingIngredients = new Int2ObjectOpenHashMap<>();
         this.ingredientObserverCounters = new Object2IntOpenHashMap<>();
         this.ingredientObservers = Maps.newIdentityHashMap();
@@ -537,6 +542,7 @@ public class CraftingJobHandler {
         this.processingCraftingJobs.remove(craftingJob.getId());
         this.processingCraftingJobsStartTicks.remove(craftingJob.getId());
         this.pendingCraftingJobs.remove(craftingJob.getId());
+        this.pendingCraftingJobsMissingInputs.remove(craftingJob.getId());
         this.finishedCraftingJobs.put(craftingJob.getId(), craftingJob);
         this.allCraftingJobs.put(craftingJob.getId(), craftingJob);
     }
@@ -547,6 +553,7 @@ public class CraftingJobHandler {
         this.processingCraftingJobsStartTicks.remove(craftingJobId);
         this.processingCraftingJobs.remove(craftingJobId);
         this.pendingCraftingJobs.remove(craftingJobId);
+        this.pendingCraftingJobsMissingInputs.remove(craftingJobId);
 
         // Needed so that we remove the job in the next tick
         CraftingJob craftingJob = this.allCraftingJobs.get(craftingJobId);
@@ -666,9 +673,12 @@ public class CraftingJobHandler {
                 Pair<Map<IngredientComponent<?, ?>, List<?>>, Map<IngredientComponent<?, ?>, MissingIngredients<?, ?>>> inputs = CraftingHelpers.getRecipeInputs(
                         CraftingHelpers.getCraftingJobBufferStorageGetter(pendingCraftingJob),
                         recipe, true, Maps.newIdentityHashMap(), Maps.newIdentityHashMap(), true, 1);
-                // Remember what this job is waiting for, so that it can be shown instead of an interface that seems idle
-                if (!inputs.getRight().isEmpty() || !pendingCraftingJob.getLastMissingIngredients().isEmpty()) {
-                    pendingCraftingJob.setLastMissingIngredients(inputs.getRight());
+                // Remember if this job waits for inputs, so that it is not shown as waiting for an interface that is idle.
+                // The job's last missing ingredients are left alone: those say what its dependencies still have to deliver.
+                if (inputs.getRight().isEmpty()) {
+                    this.pendingCraftingJobsMissingInputs.remove(pendingCraftingJob.getId());
+                } else {
+                    this.pendingCraftingJobsMissingInputs.add(pendingCraftingJob.getId());
                 }
                 if (inputs.getRight().isEmpty()) { // If we have no missing ingredients
                     if (insertCrafting(targetPos, new MixedIngredients(inputs.getLeft()), recipe, pendingCraftingJob, network, channel, true)) {
@@ -786,6 +796,7 @@ public class CraftingJobHandler {
         // This may not be null, error if it is null!
         if (ingredients != null) {
             this.pendingCraftingJobs.remove(startingCraftingJob.getId());
+            this.pendingCraftingJobsMissingInputs.remove(startingCraftingJob.getId());
 
             // Update state with expected outputs
             Map<IngredientComponent<?, ?>, List<IPrototypedIngredient<?, ?>>> pendingIngredients =
@@ -833,7 +844,8 @@ public class CraftingJobHandler {
             if (dependencyGraph.hasDependencies(craftingJobId)) {
                 return CraftingJobStatus.PENDING_DEPENDENCIES;
             } else {
-                if (!craftingJob.getLastMissingIngredients().isEmpty()) {
+                if (!craftingJob.getLastMissingIngredients().isEmpty()
+                        || this.pendingCraftingJobsMissingInputs.contains(craftingJobId)) {
                     return CraftingJobStatus.PENDING_INGREDIENTS;
                 } else {
                     return CraftingJobStatus.PENDING_INTERFACE;
