@@ -25,8 +25,11 @@ What the patch does to the planner:
 9. A pending job that can not start because its buffer lacks inputs is shown as waiting for
    ingredients instead of for its interface.
 10. A variable card that something was written to is never used as a crafting ingredient.
+11. Working out the jobs for a request has a time limit: half a second on the server thread (where a
+    longer calculation freezes the game), 20 seconds elsewhere (the storage terminal's crafting plans).
+    A request that hits it is not started; the terminal says it gave up, and the log says what for.
 
 Source: branch pack/atm10-to-the-sky of a fork of https://github.com/CyclopsMC/IntegratedCrafting,
 which is tag 1.21.1-1.8.2 plus one commit per change above. Each change also has a branch of its own
-that starts from upstream's master-1.21-lts.
+that starts from upstream's master-1.21-lts, except 11, whose branch starts from this one.
 Do not report problems with this jar to the mod's authors without saying that it is patched.

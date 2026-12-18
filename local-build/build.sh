@@ -18,7 +18,8 @@ sed -E 's|^-cp "|-cp "rig;tests;'"$deps"';|' cp.args > official.args
 sed -E 's|^-cp "|-cp "patched;rig;tests;'"$deps"';|' cp.args > patched.args
 javac -proc:none --release 21 -encoding UTF-8 -Xlint:none -nowarn -g @official.args -d patched \
   "$(cygpath -w "$repo/$core/CraftingHelpers.java")" "$(cygpath -w "$repo/$core/ReturnedInputs.java")" \
-  "$(cygpath -w "$repo/$core/CraftingJobHandler.java")"
+  "$(cygpath -w "$repo/$core/CraftingJobHandler.java")" "$(cygpath -w "$repo/$core/CraftingCalculationLimit.java")" \
+  "$(cygpath -w "$repo/src/main/java/org/cyclops/integratedcrafting/api/crafting/CraftingCalculationLimitException.java")"
 find "$repo/src/test/java" -name "*.java" -exec cygpath -w {} \; | sed 's/\\/\\\\/g' > tests.txt
 javac -proc:none --release 21 -encoding UTF-8 -Xlint:none -nowarn @patched.args -d tests @tests.txt
 javac -proc:none --release 21 -encoding UTF-8 -Xlint:none -nowarn @official.args -d rig \
@@ -31,7 +32,7 @@ javac -proc:none --release 21 -encoding UTF-8 -Xlint:none -nowarn @items.args -d
   "$(cygpath -w "$here/rig/org/cyclops/integratedcrafting/core/MixedVariantsRig.java")"
 t=org.cyclops.integratedcrafting.core
 suite="$t.TestCraftingHelpers $t.TestCaseJobCalculationBronzeDrillHead $t.TestCaseJobCalculationFluxedArmorPlating $t.TestCaseJobCalculationIronShovelRecursionAlternatives $t.TestCaseJobCalculationRedstoneComparator $t.TestCraftingHelpersInsertIngredients $t.TestCraftingJobHandler"
-new="$t.TestCaseJobCalculationAbandonedRecipeReservations $t.TestCaseJobCalculationRecursionInputAlternatives $t.TestReturnedInputs $t.TestCaseJobCalculationSelfDependency $t.TestCaseJobCalculationAbandonedJobs $t.TestCaseJobCalculationMissingOverRecursion $t.TestReturnedInputsWear $t.TestCraftingHelpersMixedInstances $t.TestCraftingJobLastMissingIngredients"
+new="$t.TestCaseJobCalculationAbandonedRecipeReservations $t.TestCaseJobCalculationRecursionInputAlternatives $t.TestReturnedInputs $t.TestCaseJobCalculationSelfDependency $t.TestCaseJobCalculationAbandonedJobs $t.TestCaseJobCalculationMissingOverRecursion $t.TestReturnedInputsWear $t.TestCraftingHelpersMixedInstances $t.TestCraftingJobLastMissingIngredients $t.TestCraftingCalculationLimit $t.TestCraftingCalculationLimitInPlanner"
 {
   echo "===== the mod's own tests, official planner"; java @official.args org.junit.runner.JUnitCore $suite | grep -E "^OK|^FAIL|Tests run" || true
   echo "===== the mod's own tests, patched planner";  java @patched.args  org.junit.runner.JUnitCore $suite | grep -E "^OK|^FAIL|Tests run" || true
