@@ -171,10 +171,16 @@ public class CraftingHelpers {
         Function<IngredientComponent<?, ?>, IIngredientComponentStorage> storageGetter = getNetworkStorageGetter(network, channel, true);
 
         Set<Integer> jobIdsBefore = getCraftingJobIds(craftingJobsGraph);
-        CraftingJob craftingJob = calculateCraftingJobs(recipeIndex, channel, storageGetter, ingredientComponent, instance, matchCondition,
-                craftMissing, Maps.newIdentityHashMap(), Maps.newIdentityHashMap(), identifierGenerator, craftingJobsGraph,
-                newParentDependencies(ingredientComponent, instance, matchCondition),
-                collectMissingRecipes);
+        CraftingJob craftingJob;
+        CraftingCalculationLimit.enter();
+        try {
+            craftingJob = calculateCraftingJobs(recipeIndex, channel, storageGetter, ingredientComponent, instance, matchCondition,
+                    craftMissing, Maps.newIdentityHashMap(), Maps.newIdentityHashMap(), identifierGenerator, craftingJobsGraph,
+                    newParentDependencies(ingredientComponent, instance, matchCondition),
+                    collectMissingRecipes);
+        } finally {
+            CraftingCalculationLimit.exit();
+        }
         removeAbandonedCraftingJobs(craftingJobsGraph, craftingJob, jobIdsBefore);
         craftingJobsGraph.addCraftingJobId(craftingJob);
         return craftingJob;
@@ -207,9 +213,15 @@ public class CraftingHelpers {
         Function<IngredientComponent<?, ?>, IIngredientComponentStorage> storageGetter = getNetworkStorageGetter(network, channel, true);
 
         Set<Integer> jobIdsBefore = getCraftingJobIds(craftingJobsGraph);
-        PartialCraftingJobCalculation result = calculateCraftingJobs(recipeIndex, channel, storageGetter, recipe, amount,
-                craftMissing, Maps.newIdentityHashMap(), Maps.newIdentityHashMap(), identifierGenerator, craftingJobsGraph, Sets.newHashSet(),
-                collectMissingRecipes);
+        PartialCraftingJobCalculation result;
+        CraftingCalculationLimit.enter();
+        try {
+            result = calculateCraftingJobs(recipeIndex, channel, storageGetter, recipe, amount,
+                    craftMissing, Maps.newIdentityHashMap(), Maps.newIdentityHashMap(), identifierGenerator, craftingJobsGraph, Sets.newHashSet(),
+                    collectMissingRecipes);
+        } finally {
+            CraftingCalculationLimit.exit();
+        }
         if (result.getCraftingJob() == null) {
             throw new FailedCraftingRecipeException(recipe, amount, result.getMissingDependencies(),
                     compressMixedIngredients(new MixedIngredients(result.getIngredientsStorage())), result.getPartialCraftingJobs());
@@ -291,6 +303,7 @@ public class CraftingHelpers {
                                                               Set<IPrototypedIngredient> parentDependencies,
                                                               boolean collectMissingRecipes)
             throws UnknownCraftingRecipeException, RecursiveCraftingRecipeException {
+        CraftingCalculationLimit.check();
         IIngredientMatcher<T, M> matcher = ingredientComponent.getMatcher();
         // This matching condition makes it so that the recipe output does not have to match with the requested input by quantity.
         M quantifierlessCondition = matcher.withoutCondition(matchCondition,
@@ -415,6 +428,7 @@ public class CraftingHelpers {
             Set<IPrototypedIngredient> parentDependencies,
             boolean collectMissingRecipes)
             throws RecursiveCraftingRecipeException {
+        CraftingCalculationLimit.check();
         List<UnknownCraftingRecipeException> missingDependencies = Lists.newArrayList();
         List<CraftingJob> partialCraftingJobs = Lists.newArrayList();
 
@@ -861,6 +875,9 @@ public class CraftingHelpers {
             return craftingJob;
         } catch (UnknownCraftingRecipeException | RecursiveCraftingRecipeException | UnavailableCraftingInterfacesException e) {
             return null;
+        } catch (CraftingCalculationLimitException e) {
+            IntegratedCrafting.clog(Level.WARN, "Stopped working out how to craft " + instance + ": " + e.getMessage());
+            return null;
         }
     }
 
@@ -893,6 +910,9 @@ public class CraftingHelpers {
 
             return craftingJob;
         } catch (RecursiveCraftingRecipeException | FailedCraftingRecipeException | UnavailableCraftingInterfacesException e) {
+            return null;
+        } catch (CraftingCalculationLimitException e) {
+            IntegratedCrafting.clog(Level.WARN, "Stopped working out how to craft " + recipe + ": " + e.getMessage());
             return null;
         }
     }
