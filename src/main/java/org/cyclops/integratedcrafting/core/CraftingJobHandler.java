@@ -50,6 +50,11 @@ import java.util.function.Function;
  */
 public class CraftingJobHandler {
 
+    /**
+     * The number of ticks between two attempts to take what waiting jobs are missing from storage.
+     */
+    protected static final int COLLECT_MISSING_INTERVAL = 20;
+
     private final int maxProcessingJobs;
     private boolean blockingJobsMode;
     private final ICraftingResultsSink resultsSink;
@@ -68,6 +73,7 @@ public class CraftingJobHandler {
     private final Int2IntMap nonBlockingJobsRunningAmount;
     private final Int2ObjectMap<LongList> processingCraftingJobsStartTicks;
     private RecipeDurationStatistics recipeDurationStatistics;
+    private long nextCollectMissingTick = 0;
 
     public CraftingJobHandler(int maxProcessingJobs, boolean blockingJobsMode,
                               Collection<ICraftingProcessOverride> craftingProcessOverrides,
@@ -648,6 +654,7 @@ public class CraftingJobHandler {
             CraftingJob startingCraftingJob = null;
             ICraftingNetwork craftingNetwork = CraftingHelpers.getCraftingNetworkChecked(network);
             CraftingJobDependencyGraph dependencyGraph = craftingNetwork.getCraftingJobDependencyGraph();
+            boolean collectMissing = getCurrentTick() >= this.nextCollectMissingTick;
             for (CraftingJob pendingCraftingJob : getPendingCraftingJobs()) {
                 // Make sure that this crafting job has no incomplete dependency jobs
                 // This check can be overridden if the ignoreDependencyCheck flag is set
@@ -675,6 +682,15 @@ public class CraftingJobHandler {
                         pendingCraftingJob.setInvalidInputs(true);
                     }
                 } else {
+                    // Nothing delivers the other missing ingredients anymore once all dependencies are finished,
+                    // so look for them in storage again, as they may have arrived there since the job was scheduled.
+                    // The job is tested again in the next update.
+                    if (collectMissing && !dependencyGraph.hasDependencies(pendingCraftingJob)) {
+                        this.nextCollectMissingTick = getCurrentTick() + COLLECT_MISSING_INTERVAL;
+                        CraftingHelpers.collectMissingIngredientsFromStorage(pendingCraftingJob,
+                                CraftingHelpers.getNetworkStorageGetter(network, channel, true));
+                    }
+
                     // For the missing ingredients that are reusable,
                     // trigger a crafting job for them if no job is running yet.
                     // This special case is needed because reusable ingredients are usually durability-based,
