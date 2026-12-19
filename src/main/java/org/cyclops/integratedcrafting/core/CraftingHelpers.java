@@ -1,5 +1,6 @@
 package org.cyclops.integratedcrafting.core;
 
+import com.google.common.base.Suppliers;
 import com.google.common.collect.Iterables;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
@@ -42,6 +43,7 @@ import javax.annotation.Nullable;
 import java.util.*;
 import java.util.Iterator;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -168,7 +170,7 @@ public class CraftingHelpers {
             throws UnknownCraftingRecipeException, RecursiveCraftingRecipeException {
         ICraftingNetwork craftingNetwork = getCraftingNetworkChecked(network);
         IRecipeIndex recipeIndex = craftingNetwork.getRecipeIndex(channel);
-        Function<IngredientComponent<?, ?>, IIngredientComponentStorage> storageGetter = getNetworkStorageGetter(network, channel, true);
+        Function<IngredientComponent<?, ?>, IIngredientComponentStorage> storageGetter = getNetworkPlanningStorageGetter(network, channel);
 
         Set<Integer> jobIdsBefore = getCraftingJobIds(craftingJobsGraph);
         CraftingJob craftingJob;
@@ -210,7 +212,7 @@ public class CraftingHelpers {
             throws FailedCraftingRecipeException, RecursiveCraftingRecipeException {
         ICraftingNetwork craftingNetwork = getCraftingNetworkChecked(network);
         IRecipeIndex recipeIndex = craftingNetwork.getRecipeIndex(channel);
-        Function<IngredientComponent<?, ?>, IIngredientComponentStorage> storageGetter = getNetworkStorageGetter(network, channel, true);
+        Function<IngredientComponent<?, ?>, IIngredientComponentStorage> storageGetter = getNetworkPlanningStorageGetter(network, channel);
 
         Set<Integer> jobIdsBefore = getCraftingJobIds(craftingJobsGraph);
         PartialCraftingJobCalculation result;
@@ -1100,6 +1102,9 @@ public class CraftingHelpers {
      * @return If the storage has no capacity.
      */
     protected static <T, M> boolean hasNoStorageCapacity(IIngredientComponentStorage<T, M> storage) {
+        if (storage instanceof SharedAmountStorage) {
+            return hasNoStorageCapacity(((SharedAmountStorage<T, M>) storage).getStorage());
+        }
         if (storage instanceof IngredientChannelIndexed
                 && !((IngredientChannelIndexed<T, M>) storage).getIndex().isEmpty()) {
             return false;
@@ -1233,7 +1238,8 @@ public class CraftingHelpers {
                 craftingJob.getRecipe(), true, Maps.newIdentityHashMap(), Maps.newIdentityHashMap(), true, amount).getRight();
         Map<IngredientComponent<?, ?>, List<IPrototypedIngredient<?, ?>>> collectable = Maps.newIdentityHashMap();
         for (Map.Entry<IngredientComponent<?, ?>, MissingIngredients<?, ?>> entry : missing.entrySet()) {
-            IIngredientComponentStorage storage = storageGetter.apply(entry.getKey());
+            IngredientCollectionPrototypeMap reserved = new IngredientCollectionPrototypeMap<>(entry.getKey());
+            IIngredientComponentStorage storage = SharedAmountStorage.withReserved(storageGetter.apply(entry.getKey()), reserved);
             List<IPrototypedIngredient<?, ?>> ingredients = Lists.newArrayList();
             for (MissingIngredients.Element<?, ?> element : entry.getValue().getElements()) {
                 IPrototypedIngredient<?, ?> ingredient = element.isInputReusable() ? null : getCollectableAlternative(storage, element);
@@ -1241,6 +1247,7 @@ public class CraftingHelpers {
                     return null;
                 }
                 ingredients.add(ingredient);
+                reserved.add(ingredient.getPrototype());
             }
             collectable.put(entry.getKey(), ingredients);
         }
@@ -1348,6 +1355,11 @@ public class CraftingHelpers {
                               boolean collectMissingIngredients, long recipeOutputQuantity,
                               boolean skipReusableIngredients) {
         IIngredientMatcher<T, M> matcher = ingredientComponent.getMatcher();
+
+        // What is reserved of one form of a shared amount is gone from its other forms
+        if (simulate) {
+            storage = SharedAmountStorage.withReserved(storage, simulatedExtractionMemory);
+        }
 
         // Quickly return if the storage is empty
         // We can't take this shortcut if we have a reusable ingredient AND extractionMemoryReusable is not empty
@@ -1607,7 +1619,7 @@ public class CraftingHelpers {
     public static IMixedIngredients getRecipeInputs(INetwork network, int channel,
                                                     IRecipeDefinition recipe, boolean simulate,
                                                     long recipeOutputQuantity) {
-        Map<IngredientComponent<?, ?>, List<?>> inputs = getRecipeInputs(getNetworkStorageGetter(network, channel, true),
+        Map<IngredientComponent<?, ?>, List<?>> inputs = getRecipeInputs(getNetworkPlanningStorageGetter(network, channel),
                 recipe, simulate, Maps.newIdentityHashMap(), Maps.newIdentityHashMap(), false, recipeOutputQuantity).getLeft();
         return inputs == null ? null : new MixedIngredients(inputs);
     }
@@ -1648,6 +1660,25 @@ public class CraftingHelpers {
      */
     public static Function<IngredientComponent<?, ?>, IIngredientComponentStorage> getNetworkStorageGetter(INetwork network, int channel, boolean scheduleObservation) {
         return ingredientComponent -> getNetworkStorage(network, channel, ingredientComponent, scheduleObservation);
+    }
+
+    /**
+     * Create a callback function like {@link #getNetworkStorageGetter(INetwork, int, boolean)} for planning one thing,
+     * which takes into account that some storages show one amount in several forms, such as compacting drawers.
+     * What those hold is looked up once, so the function must not be kept for later.
+     * @param network The target network.
+     * @param channel The target channel.
+     * @return A callback function for getting a storage for an ingredient component.
+     */
+    public static Function<IngredientComponent<?, ?>, IIngredientComponentStorage> getNetworkPlanningStorageGetter(INetwork network, int channel) {
+        Supplier<List<SharedAmountStorage.SharedAmount<ItemStack>>> sharedAmounts = Suppliers.memoize(() ->
+                getIngredientsNetwork(network, IngredientComponent.ITEMSTACK)
+                        .map(ingredientsNetwork -> CompactingDrawers.find(ingredientsNetwork, channel))
+                        .orElseGet(Collections::emptyList));
+        return ingredientComponent -> {
+            IIngredientComponentStorage storage = getNetworkStorage(network, channel, ingredientComponent, true);
+            return ingredientComponent == IngredientComponent.ITEMSTACK ? new SharedAmountStorage(storage, sharedAmounts) : storage;
+        };
     }
 
     /**

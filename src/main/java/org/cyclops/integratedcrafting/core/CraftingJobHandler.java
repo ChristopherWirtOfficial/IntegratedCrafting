@@ -702,7 +702,7 @@ public class CraftingJobHandler {
                     if (collectMissing && !dependencyGraph.hasDependencies(pendingCraftingJob)) {
                         this.nextCollectMissingTick = getCurrentTick() + COLLECT_MISSING_INTERVAL;
                         CraftingHelpers.collectMissingIngredientsFromStorage(pendingCraftingJob,
-                                CraftingHelpers.getNetworkStorageGetter(network, channel, true));
+                                CraftingHelpers.getNetworkPlanningStorageGetter(network, channel));
                     }
 
                     // For the missing ingredients that are reusable,
