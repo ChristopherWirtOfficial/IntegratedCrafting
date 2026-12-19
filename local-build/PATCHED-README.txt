@@ -5,6 +5,8 @@ Changed: org/cyclops/integratedcrafting/core/CraftingHelpers.class
          org/cyclops/integratedcrafting/core/CraftingJobHandler*.class
 Added:   org/cyclops/integratedcrafting/core/CraftingHelpers$ExtractionMemorySnapshot.class
          org/cyclops/integratedcrafting/core/ReturnedInputs.class
+         org/cyclops/integratedcrafting/core/SharedAmountStorage*.class
+         org/cyclops/integratedcrafting/core/CompactingDrawers*.class
 
 What the patch does to the planner:
 1. A recipe that is tried and then found not to work no longer leaves its stock reservations behind
@@ -31,8 +33,11 @@ What the patch does to the planner:
 12. A job that was short of ingredients when it was scheduled looks in storage again, once a second, as soon
     as no other job has to deliver to it. Before, it waited forever, and every job that needed it did too.
     It only takes ingredients when there is enough for at least one craft.
+13. A compacting drawer of Functional Storage holds one amount and shows it as nuggets, ingots and blocks at
+    the same time. A plan now counts that amount once: what it takes as blocks is no longer there as ingots.
+    Storage terminals still list every form, as each of them can be taken out.
 
 Source: branch pack/atm10-to-the-sky of a fork of https://github.com/CyclopsMC/IntegratedCrafting,
 which is tag 1.21.1-1.8.2 plus one commit per change above. Each change also has a branch of its own
-that starts from upstream's master-1.21-lts, except 11, whose branch starts from this one.
+that starts from upstream's master-1.21-lts, except 11 and 13, whose branches start from this one.
 Do not report problems with this jar to the mod's authors without saying that it is patched.

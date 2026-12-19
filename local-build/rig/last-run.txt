@@ -3,7 +3,7 @@ OK (173 tests)
 ===== the mod's own tests, patched planner
 OK (173 tests)
 ===== the tests added with the fixes, patched planner
-OK (27 tests)
+OK (48 tests)
 ===== essence chain, official planner
 planner under test: file:/.../IntegratedCrafting/local-build/original/integratedcrafting-1.21.1-neoforge-1.8.2.jar
 
