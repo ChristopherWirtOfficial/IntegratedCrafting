@@ -28,6 +28,9 @@ What the patch does to the planner:
 11. Working out the jobs for a request has a time limit: half a second on the server thread (where a
     longer calculation freezes the game), 20 seconds elsewhere (the storage terminal's crafting plans).
     A request that hits it is not started; the terminal says it gave up, and the log says what for.
+12. A job that was short of ingredients when it was scheduled looks in storage again, once a second, as soon
+    as no other job has to deliver to it. Before, it waited forever, and every job that needed it did too.
+    It only takes ingredients when there is enough for at least one craft.
 
 Source: branch pack/atm10-to-the-sky of a fork of https://github.com/CyclopsMC/IntegratedCrafting,
 which is tag 1.21.1-1.8.2 plus one commit per change above. Each change also has a branch of its own
