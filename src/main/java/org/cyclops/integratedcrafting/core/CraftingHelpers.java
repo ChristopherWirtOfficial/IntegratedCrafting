@@ -1181,6 +1181,133 @@ public class CraftingHelpers {
     }
 
     /**
+     * Take what a waiting crafting job is still missing out of the given storage, into the job's buffer.
+     *
+     * Nothing is taken if the storage can not provide everything that is missing for crafting once,
+     * so that a job that can not start does not keep ingredients from jobs that can.
+     * If it can, then this takes enough for as much of the job's remaining amount as the storage can provide,
+     * halving the amount until it fits.
+     *
+     * This must only be called for jobs without unfinished dependencies,
+     * as those still deliver (a part of) the missing ingredients themselves.
+     * Missing reusable ingredients are not handled here, and nothing is taken while one is missing.
+     *
+     * @param craftingJob A crafting job that is not being processed.
+     * @param storageGetter A callback function to get a storage for the given ingredient component.
+     * @return If ingredients were taken.
+     */
+    public static boolean collectMissingIngredientsFromStorage(CraftingJob craftingJob,
+                                                               Function<IngredientComponent<?, ?>, IIngredientComponentStorage> storageGetter) {
+        Map<IngredientComponent<?, ?>, List<IPrototypedIngredient<?, ?>>> collectable = getCollectableMissingIngredients(craftingJob, storageGetter, 1);
+        if (collectable == null || collectable.isEmpty()) {
+            return false;
+        }
+        for (int amount = craftingJob.getAmount(); amount > 1; amount /= 2) {
+            Map<IngredientComponent<?, ?>, List<IPrototypedIngredient<?, ?>>> collectableMore = getCollectableMissingIngredients(craftingJob, storageGetter, amount);
+            if (collectableMore != null) {
+                collectable = collectableMore;
+                break;
+            }
+        }
+
+        boolean collected = false;
+        for (Map.Entry<IngredientComponent<?, ?>, List<IPrototypedIngredient<?, ?>>> entry : collectable.entrySet()) {
+            for (IPrototypedIngredient<?, ?> ingredient : entry.getValue()) {
+                collected |= collectIngredientFromStorage(craftingJob, storageGetter.apply(entry.getKey()), ingredient);
+            }
+        }
+        return collected;
+    }
+
+    /**
+     * Determine what has to be taken from storage so that the job's buffer holds enough for the given amount.
+     * @param craftingJob A crafting job.
+     * @param storageGetter A callback function to get a storage for the given ingredient component.
+     * @param amount The number of times the job's recipe should be applied.
+     * @return The ingredients that are missing, or null if the storage can not provide all of them.
+     */
+    @Nullable
+    protected static Map<IngredientComponent<?, ?>, List<IPrototypedIngredient<?, ?>>> getCollectableMissingIngredients(
+            CraftingJob craftingJob, Function<IngredientComponent<?, ?>, IIngredientComponentStorage> storageGetter, int amount) {
+        Map<IngredientComponent<?, ?>, MissingIngredients<?, ?>> missing = getRecipeInputs(getCraftingJobBufferStorageGetter(craftingJob),
+                craftingJob.getRecipe(), true, Maps.newIdentityHashMap(), Maps.newIdentityHashMap(), true, amount).getRight();
+        Map<IngredientComponent<?, ?>, List<IPrototypedIngredient<?, ?>>> collectable = Maps.newIdentityHashMap();
+        for (Map.Entry<IngredientComponent<?, ?>, MissingIngredients<?, ?>> entry : missing.entrySet()) {
+            IIngredientComponentStorage storage = storageGetter.apply(entry.getKey());
+            List<IPrototypedIngredient<?, ?>> ingredients = Lists.newArrayList();
+            for (MissingIngredients.Element<?, ?> element : entry.getValue().getElements()) {
+                IPrototypedIngredient<?, ?> ingredient = element.isInputReusable() ? null : getCollectableAlternative(storage, element);
+                if (ingredient == null) {
+                    return null;
+                }
+                ingredients.add(ingredient);
+            }
+            collectable.put(entry.getKey(), ingredients);
+        }
+        return collectable;
+    }
+
+    @Nullable
+    private static <T, M> IPrototypedIngredient<T, M> getCollectableAlternative(IIngredientComponentStorage<T, M> storage,
+                                                                                MissingIngredients.Element<?, ?> element) {
+        for (MissingIngredients.PrototypedWithRequested<?, ?> alternativeUnsafe : element.getAlternatives()) {
+            MissingIngredients.PrototypedWithRequested<T, M> alternative = (MissingIngredients.PrototypedWithRequested<T, M>) alternativeUnsafe;
+            IngredientComponent<T, M> component = alternative.getRequestedPrototype().getComponent();
+            IIngredientMatcher<T, M> matcher = component.getMatcher();
+            long needed = alternative.getQuantityMissing();
+            T prototype = matcher.withQuantity(alternative.getRequestedPrototype().getPrototype(), needed);
+            M condition = matcher.withoutCondition(alternative.getRequestedPrototype().getCondition(),
+                    component.getPrimaryQuantifier().getMatchCondition());
+            if (storage instanceof IngredientChannelAdapter)
+                ((IngredientChannelAdapter) storage).disableLimits();
+            try {
+                long available = matcher.getQuantity(storage.extract(prototype, condition, true));
+                if (available < needed) {
+                    // A single extraction only takes from one instance, and several different ones may match.
+                    available = 0;
+                    Iterator<T> it = storage.iterator(prototype, condition);
+                    while (available < needed && it.hasNext()) {
+                        available += matcher.getQuantity(storage.extract(it.next(), matcher.getExactMatchNoQuantityCondition(), true));
+                    }
+                }
+                if (available >= needed) {
+                    return new PrototypedIngredient<>(component, prototype, condition);
+                }
+            } finally {
+                if (storage instanceof IngredientChannelAdapter)
+                    ((IngredientChannelAdapter) storage).enableLimits();
+            }
+        }
+        return null;
+    }
+
+    private static <T, M> boolean collectIngredientFromStorage(CraftingJob craftingJob, IIngredientComponentStorage<T, M> storage,
+                                                               IPrototypedIngredient<?, ?> ingredientUnsafe) {
+        IPrototypedIngredient<T, M> ingredient = (IPrototypedIngredient<T, M>) ingredientUnsafe;
+        IIngredientMatcher<T, M> matcher = ingredient.getComponent().getMatcher();
+        long remaining = matcher.getQuantity(ingredient.getPrototype());
+        boolean collected = false;
+        if (storage instanceof IngredientChannelAdapter)
+            ((IngredientChannelAdapter) storage).disableLimits();
+        try {
+            while (remaining > 0) {
+                T extracted = storage.extract(matcher.withQuantity(ingredient.getPrototype(), remaining), ingredient.getCondition(), false);
+                if (matcher.isEmpty(extracted)) {
+                    // The storage promised more than it has, the job waits for the rest.
+                    break;
+                }
+                remaining -= matcher.getQuantity(extracted);
+                craftingJob.addToIngredientsStorageBuffer(ingredient.getComponent(), extracted);
+                collected = true;
+            }
+        } finally {
+            if (storage instanceof IngredientChannelAdapter)
+                ((IngredientChannelAdapter) storage).enableLimits();
+        }
+        return collected;
+    }
+
+    /**
      * A variable card that something was written to is not an ingredient: recipes ask for a variable card as such,
      * and a recipe that is read from a crafting table matches its inputs on the item alone,
      * so that a card holding a value, an operator or a reference would be crafted away like a blank one.
