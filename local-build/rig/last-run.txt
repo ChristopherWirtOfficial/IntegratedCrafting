@@ -3,9 +3,9 @@ OK (173 tests)
 ===== the mod's own tests, patched planner
 OK (173 tests)
 ===== the tests added with the fixes, patched planner
-OK (48 tests)
+OK (52 tests)
 ===== essence chain, official planner
-planner under test: file:/.../IntegratedCrafting/local-build/original/integratedcrafting-1.21.1-neoforge-1.8.2.jar
+planner under test: file:/C:/Users/chris/repos/IntegratedCrafting/local-build/original/integratedcrafting-1.21.1-neoforge-1.8.2.jar
 
 A [crystal not marked; tier-up recipes listed first] one of each crystal, essence only at the bottom
     want 1 imperium essence; have 200 inferium essence, 1 inferium crystal, 1 prudentium crystal, 1 tertium crystal
@@ -72,7 +72,7 @@ D [crystal marked as coming back; tier-down and block recipes listed first] not 
     NO PLAN: "recursive recipe", pointing at 1 supremium essence
 
 ===== essence chain, patched planner
-planner under test: file:/.../IntegratedCrafting/local-build/work/patched/
+planner under test: file:/C:/Users/chris/repos/IntegratedCrafting/local-build/work/patched/
 
 A [crystal not marked; tier-up recipes listed first] one of each crystal, essence only at the bottom
     want 1 imperium essence; have 200 inferium essence, 1 inferium crystal, 1 prudentium crystal, 1 tertium crystal

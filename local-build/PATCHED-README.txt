@@ -3,6 +3,8 @@ local patch to the crafting planner, built 2026-12-16 (fifth build) for one ATM1
 
 Changed: org/cyclops/integratedcrafting/core/CraftingHelpers.class
          org/cyclops/integratedcrafting/core/CraftingJobHandler*.class
+         org/cyclops/integratedcrafting/core/RecipeIndexDefault.class
+         org/cyclops/integratedcrafting/core/network/CraftingNetwork.class
 Added:   org/cyclops/integratedcrafting/core/CraftingHelpers$ExtractionMemorySnapshot.class
          org/cyclops/integratedcrafting/core/ReturnedInputs.class
          org/cyclops/integratedcrafting/core/SharedAmountStorage*.class
@@ -36,6 +38,9 @@ What the patch does to the planner:
 13. A compacting drawer of Functional Storage holds one amount and shows it as nuggets, ingots and blocks at
     the same time. A plan now counts that amount once: what it takes as blocks is no longer there as ingots.
     Storage terminals still list every form, as each of them can be taken out.
+14. When several recipes make the same item, the one whose crafting interface has the highest priority is tried
+    first. Before, a priority only chose between interfaces with the very same recipe; between different
+    recipes it was whichever interface had joined the network first. Equal priorities behave as before.
 
 Source: branch pack/atm10-to-the-sky of a fork of https://github.com/CyclopsMC/IntegratedCrafting,
 which is tag 1.21.1-1.8.2 plus one commit per change above. Each change also has a branch of its own
