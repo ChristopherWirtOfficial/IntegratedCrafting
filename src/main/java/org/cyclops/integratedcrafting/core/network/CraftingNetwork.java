@@ -43,7 +43,7 @@ public class CraftingNetwork implements ICraftingNetwork {
     private final Multimap<IRecipeDefinition, ICraftingInterface> allRecipeCraftingInterfaces = newRecipeCraftingInterfacesMap();
     private final Int2ObjectMap<Multimap<IRecipeDefinition, ICraftingInterface>> recipeCraftingInterfaces = new Int2ObjectOpenHashMap<>();
 
-    private final IRecipeIndexModifiable allRecipesIndex = new RecipeIndexDefault();
+    private final IRecipeIndexModifiable allRecipesIndex = new RecipeIndexDefault(recipe -> getRecipePriority(IPositionedAddonsNetwork.WILDCARD_CHANNEL, recipe));
     private final Int2ObjectMap<IRecipeIndexModifiable> recipeIndexes = new Int2ObjectOpenHashMap<>();
 
     private final ICraftingJobIndexModifiable allIndexedCraftingJobs = new CraftingJobIndexDefault();
@@ -89,6 +89,17 @@ public class CraftingNetwork implements ICraftingNetwork {
         return recipeCraftingInterfaces;
     }
 
+    /**
+     * @param channel A channel.
+     * @param recipe A recipe.
+     * @return The highest priority of all crafting interfaces that offer the given recipe.
+     */
+    protected int getRecipePriority(int channel, IRecipeDefinition recipe) {
+        // The interfaces of a recipe are sorted by descending priority
+        Iterator<ICraftingInterface> interfaces = getRecipeCraftingInterfaces(channel).get(recipe).iterator();
+        return interfaces.hasNext() ? interfaces.next().getPosition().getPriority() : 0;
+    }
+
     @Override
     public IRecipeIndexModifiable getRecipeIndex(int channel) {
         if (channel == IPositionedAddonsNetwork.WILDCARD_CHANNEL) {
@@ -96,7 +107,7 @@ public class CraftingNetwork implements ICraftingNetwork {
         }
         IRecipeIndexModifiable recipeIndex = this.recipeIndexes.get(channel);
         if (recipeIndex == null) {
-            recipeIndex = new RecipeIndexDefault();
+            recipeIndex = new RecipeIndexDefault(recipe -> getRecipePriority(channel, recipe));
             this.recipeIndexes.put(channel, recipeIndex);
         }
         return recipeIndex;
